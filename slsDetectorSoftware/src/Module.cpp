@@ -1358,7 +1358,7 @@ std::string Module::getReceiverHostname() const {
     return std::string(shm()->rxHostname);
 }
 
-rxParameters Module::getReceiverParameters() const {
+slsDetectorDefs::rxParameters Module::getReceiverParameters() const {
     // populate parameters from detector
     rxParameters retval;
     sendToDetector(F_GET_RECEIVER_PARAMETERS, nullptr, retval);
