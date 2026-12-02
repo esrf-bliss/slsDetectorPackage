@@ -288,6 +288,7 @@ class Module : public virtual slsDetectorDefs {
     std::string getReceiverHostname() const;
     void setReceiverHostname(const std::string &hostname, const uint16_t port,
                              const bool initialChecks);
+    rxParameters getReceiverParameters() const;
     uint16_t getReceiverPort() const;
     void setReceiverPort(uint16_t port_number);
     int getReceiverFifoDepth() const;

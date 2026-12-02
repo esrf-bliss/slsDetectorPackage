@@ -1358,6 +1358,22 @@ std::string Module::getReceiverHostname() const {
     return std::string(shm()->rxHostname);
 }
 
+rxParameters Module::getReceiverParameters() const {
+    // populate parameters from detector
+    rxParameters retval;
+    sendToDetector(F_GET_RECEIVER_PARAMETERS, nullptr, retval);
+
+    // populate from shared memory
+    retval.detType = shm()->detType;
+    retval.numberOfModule.x = shm()->numberOfModule.x;
+    retval.numberOfModule.y = shm()->numberOfModule.y;
+    retval.moduleIndex = moduleIndex;
+    memset(retval.hostname, 0, sizeof(retval.hostname));
+    strcpy_safe(retval.hostname, shm()->hostname);
+
+    return retval;
+}
+
 void Module::setReceiverHostname(const std::string &hostname,
                                  const uint16_t port,
                                  const bool initialChecks) {
@@ -1398,17 +1414,8 @@ void Module::setReceiverHostname(const std::string &hostname,
             throw;
         }
     }
-    // populate parameters from detector
-    rxParameters retval;
-    sendToDetector(F_GET_RECEIVER_PARAMETERS, nullptr, retval);
-
-    // populate from shared memory
-    retval.detType = shm()->detType;
-    retval.numberOfModule.x = shm()->numberOfModule.x;
-    retval.numberOfModule.y = shm()->numberOfModule.y;
-    retval.moduleIndex = moduleIndex;
-    memset(retval.hostname, 0, sizeof(retval.hostname));
-    strcpy_safe(retval.hostname, shm()->hostname);
+    // populate parameters from detector and shared memory
+    rxParameters retval = getReceiverParameters();
 
     MacAddr retvals[2];
     sendToReceiver(F_SETUP_RECEIVER, retval, retvals);

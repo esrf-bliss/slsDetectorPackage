@@ -1248,6 +1248,10 @@ void Detector::setRxHostname(const std::vector<std::string> &name) {
     updateRxRateCorrections();
 }
 
+Result<defs::rxParameters> Detector::getReceiverParameters(Positions pos) const {
+    return pimpl->Parallel(&Module::getReceiverParameters, pos);
+}
+
 Result<uint16_t> Detector::getRxPort(Positions pos) const {
     return pimpl->Parallel(&Module::getReceiverPort, pos);
 }

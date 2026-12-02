@@ -907,6 +907,8 @@ class Detector {
     /** multiple rx hostnames. Single element will set it for all */
     void setRxHostname(const std::vector<std::string> &name);
 
+    Result<defs::rxParameters> getReceiverParameters(Positions pos = {}) const;
+
     Result<uint16_t> getRxPort(Positions pos = {}) const;
 
     /** TCP port for client-receiver communication. \n
