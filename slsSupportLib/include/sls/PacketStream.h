@@ -112,6 +112,8 @@ template <class PC, class SD, class FP> class PacketStream {
     }
     void addPacketBlock(BlockPtr block, uint64_t frame);
 
+    bool isValid(uint64_t frame) { return frame != uint64_t(-1); }
+
     bool wasStopped();
 
     UdpRxSocketPtr socket;
