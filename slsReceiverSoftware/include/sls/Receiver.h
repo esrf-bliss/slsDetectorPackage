@@ -4,7 +4,9 @@
 #include "sls/CPUAffinity.h"
 #include "sls/FrameAssembler.h"
 #include "sls/PacketBlockAllocator.h"
+#include "sls/network_utils.h"
 #include "sls/sls_detector_defs.h"
+#include <array>
 #include <memory>
 
 class ClientInterface;
@@ -44,6 +46,13 @@ class Receiver : private virtual slsDetectorDefs {
      \returns id
      */
     std::string getReceiverVersion();
+
+    /**
+     * Configure the receiver from the given parameters
+     * @returns destination udp mac addresses resolved for udp_dstip and
+     * udp_dstip2, if different from the ones already set in the detector
+     */
+    std::array<sls::MacAddr, 2> Setup(rxParameters params);
 
     /**
      * Call back for start acquisition

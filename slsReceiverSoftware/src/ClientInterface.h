@@ -5,11 +5,13 @@
 #include "receiver_defs.h"
 #include "sls/CPUAffinity.h"
 #include "sls/ServerSocket.h"
+#include "sls/network_utils.h"
 #include "sls/sls_detector_defs.h"
 #include "sls/sls_detector_funcs.h"
 
 class ServerInterface;
 
+#include <array>
 #include <atomic>
 #include <future>
 
@@ -63,6 +65,7 @@ class ClientInterface : private virtual slsDetectorDefs {
     sls::AnyPacketBlockList GetFramePacketBlocks(uint64_t frame = uint64_t(-1));
     sls::FrameTimestamp GetLastFrameTimestamp();
     void clearAllBuffers();
+    std::array<sls::MacAddr, 2> Setup(rxParameters params);
 
   private:
     void startTCPServer();

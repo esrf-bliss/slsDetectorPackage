@@ -309,129 +309,134 @@ int ClientInterface::get_version(Interface &socket) {
 int ClientInterface::setup_receiver(Interface &socket) {
     auto arg = socket.Receive<rxParameters>();
     LOG(sls::logDEBUG) << sls::ToString(arg);
+    auto retvals = Setup(arg);
+    return socket.sendResult(retvals);
+}
 
-    // if object exists, verify unlocked and idle, else only verify lock
-    // (connecting first time)
-    if (receiver != nullptr) {
-        verifyIdle(socket);
+std::array<sls::MacAddr, 2> ClientInterface::Setup(rxParameters params) {
+    // if object exists, verify it is idle before reinitializing
+    // (not needed when connecting for the first time)
+    if (receiver != nullptr && impl()->getStatus() != IDLE) {
+        throw RuntimeError("Can not execute Setup when receiver is not idle");
     }
 
     // basic setup
-    setDetectorType(arg.detType);
+    setDetectorType(params.detType);
     {
-        int msize[2] = {arg.numberOfModule.x, arg.numberOfModule.y};
+        int msize[2] = {params.numberOfModule.x, params.numberOfModule.y};
         impl()->setDetectorSize(msize);
     }
-    impl()->setModulePositionId(arg.moduleIndex);
-    impl()->setDetectorHostname(arg.hostname);
+    impl()->setModulePositionId(params.moduleIndex);
+    impl()->setDetectorHostname(params.hostname);
 
     // udp setup
     // update retvals only if detmac is not the same as in detector
-    sls::MacAddr retvals[2];
-    if (arg.udp_dstip != 0) {
-        sls::MacAddr r = setUdpIp(sls::IpAddr(arg.udp_dstip));
-        sls::MacAddr detMac{arg.udp_dstmac};
+    std::array<sls::MacAddr, 2> retvals{};
+    if (params.udp_dstip != 0) {
+        sls::MacAddr r = setUdpIp(sls::IpAddr(params.udp_dstip));
+        sls::MacAddr detMac{params.udp_dstmac};
         if (detMac != r) {
             retvals[0] = r;
         }
     }
-    if (arg.udp_dstip2 != 0) {
-        sls::MacAddr r = setUdpIp2(sls::IpAddr(arg.udp_dstip2));
-        sls::MacAddr detMac{arg.udp_dstmac2};
+    if (params.udp_dstip2 != 0) {
+        sls::MacAddr r = setUdpIp2(sls::IpAddr(params.udp_dstip2));
+        sls::MacAddr detMac{params.udp_dstmac2};
         if (detMac != r) {
             retvals[1] = r;
         }
     }
-    impl()->setUDPPortNumber(arg.udp_dstport);
-    impl()->setUDPPortNumber2(arg.udp_dstport2);
+    impl()->setUDPPortNumber(params.udp_dstport);
+    impl()->setUDPPortNumber2(params.udp_dstport2);
     if (detType == JUNGFRAU || detType == GOTTHARD2) {
         try {
-            impl()->setNumberofUDPInterfaces(arg.udpInterfaces);
+            impl()->setNumberofUDPInterfaces(params.udpInterfaces);
         } catch (const RuntimeError &e) {
             throw RuntimeError("Failed to set number of interfaces to " +
-                               std::to_string(arg.udpInterfaces));
+                               std::to_string(params.udpInterfaces));
         }
     }
     impl()->setUDPSocketBufferSize(0);
 
     // acquisition parameters
-    impl()->setNumberOfFrames(arg.frames);
-    impl()->setNumberOfTriggers(arg.triggers);
+    impl()->setNumberOfFrames(params.frames);
+    impl()->setNumberOfTriggers(params.triggers);
     if (detType == GOTTHARD2) {
-        impl()->setNumberOfBursts(arg.bursts);
+        impl()->setNumberOfBursts(params.bursts);
     }
     if (detType == JUNGFRAU) {
-        impl()->setNumberOfAdditionalStorageCells(arg.additionalStorageCells);
+        impl()->setNumberOfAdditionalStorageCells(
+            params.additionalStorageCells);
     }
     if (detType == MOENCH || detType == CHIPTESTBOARD) {
         try {
-            impl()->setNumberofAnalogSamples(arg.analogSamples);
+            impl()->setNumberofAnalogSamples(params.analogSamples);
         } catch (const RuntimeError &e) {
             throw RuntimeError("Could not set num analog samples to " +
-                               std::to_string(arg.analogSamples) +
+                               std::to_string(params.analogSamples) +
                                " due to fifo structure memory allocation.");
         }
     }
     if (detType == CHIPTESTBOARD) {
         try {
-            impl()->setNumberofDigitalSamples(arg.digitalSamples);
+            impl()->setNumberofDigitalSamples(params.digitalSamples);
         } catch (const RuntimeError &e) {
             throw RuntimeError("Could not set num digital samples to " +
-                               std::to_string(arg.analogSamples) +
+                               std::to_string(params.analogSamples) +
                                " due to fifo structure memory allocation.");
         }
     }
     if (detType != MYTHEN3) {
-        impl()->setAcquisitionTime(std::chrono::nanoseconds(arg.expTimeNs));
+        impl()->setAcquisitionTime(std::chrono::nanoseconds(params.expTimeNs));
     }
-    impl()->setAcquisitionPeriod(std::chrono::nanoseconds(arg.periodNs));
+    impl()->setAcquisitionPeriod(std::chrono::nanoseconds(params.periodNs));
     if (detType == EIGER) {
-        impl()->setSubExpTime(std::chrono::nanoseconds(arg.subExpTimeNs));
-        impl()->setSubPeriod(std::chrono::nanoseconds(arg.subExpTimeNs) +
-                             std::chrono::nanoseconds(arg.subDeadTimeNs));
-        impl()->setActivate(static_cast<bool>(arg.activate));
-        impl()->setDetectorDataStream(LEFT, arg.dataStreamLeft);
-        impl()->setDetectorDataStream(RIGHT, arg.dataStreamRight);
+        impl()->setSubExpTime(std::chrono::nanoseconds(params.subExpTimeNs));
+        impl()->setSubPeriod(std::chrono::nanoseconds(params.subExpTimeNs) +
+                             std::chrono::nanoseconds(params.subDeadTimeNs));
+        impl()->setActivate(static_cast<bool>(params.activate));
+        impl()->setDetectorDataStream(LEFT, params.dataStreamLeft);
+        impl()->setDetectorDataStream(RIGHT, params.dataStreamRight);
         try {
-            impl()->setQuad(arg.quad == 0 ? false : true);
+            impl()->setQuad(params.quad == 0 ? false : true);
         } catch (const RuntimeError &e) {
             throw RuntimeError("Could not set quad to " +
-                               std::to_string(arg.quad) +
+                               std::to_string(params.quad) +
                                " due to fifo strucutre memory allocation");
         }
-        impl()->setThresholdEnergy(arg.thresholdEnergyeV[0]);
+        impl()->setThresholdEnergy(params.thresholdEnergyeV[0]);
     }
     if (detType == EIGER || detType == JUNGFRAU) {
-        impl()->setReadNRows(arg.readNRows);
+        impl()->setReadNRows(params.readNRows);
     }
     if (detType == MYTHEN3) {
         std::array<int, 3> val;
         for (int i = 0; i < 3; ++i) {
-            val[i] = arg.thresholdEnergyeV[i];
+            val[i] = params.thresholdEnergyeV[i];
         }
         impl()->setThresholdEnergy(val);
     }
     if (detType == EIGER || detType == MYTHEN3) {
         try {
-            impl()->setDynamicRange(arg.dynamicRange);
+            impl()->setDynamicRange(params.dynamicRange);
         } catch (const RuntimeError &e) {
             throw RuntimeError(
                 "Could not set dynamic range. Could not allocate "
                 "memory for fifo or could not start listening/writing threads");
         }
     }
-    impl()->setTimingMode(arg.timMode);
+    impl()->setTimingMode(params.timMode);
     if (detType == EIGER || detType == MOENCH || detType == CHIPTESTBOARD ||
         detType == MYTHEN3) {
         try {
-            impl()->setTenGigaEnable(arg.tenGiga);
+            impl()->setTenGigaEnable(params.tenGiga);
         } catch (const RuntimeError &e) {
             throw RuntimeError("Could not set 10GbE.");
         }
     }
     if (detType == CHIPTESTBOARD) {
         try {
-            impl()->setReadoutMode(arg.roMode);
+            impl()->setReadoutMode(params.roMode);
         } catch (const RuntimeError &e) {
             throw RuntimeError("Could not set read out mode "
                                "due to fifo memory allocation.");
@@ -439,13 +444,13 @@ int ClientInterface::setup_receiver(Interface &socket) {
     }
     if (detType == CHIPTESTBOARD || detType == MOENCH) {
         try {
-            impl()->setADCEnableMask(arg.adcMask);
+            impl()->setADCEnableMask(params.adcMask);
         } catch (const RuntimeError &e) {
             throw RuntimeError("Could not set adc enable mask "
                                "due to fifo memory allcoation");
         }
         try {
-            impl()->setTenGigaADCEnableMask(arg.adc10gMask);
+            impl()->setTenGigaADCEnableMask(params.adc10gMask);
         } catch (const RuntimeError &e) {
             throw RuntimeError("Could not set 10Gb adc enable mask "
                                "due to fifo memory allcoation");
@@ -453,27 +458,27 @@ int ClientInterface::setup_receiver(Interface &socket) {
     }
     if (detType == GOTTHARD) {
         try {
-            impl()->setROI(arg.roi);
+            impl()->setROI(params.roi);
         } catch (const RuntimeError &e) {
             throw RuntimeError("Could not set ROI");
         }
     }
     if (detType == MYTHEN3) {
-        impl()->setCounterMask(arg.countermask);
-        impl()->setAcquisitionTime1(std::chrono::nanoseconds(arg.expTime1Ns));
-        impl()->setAcquisitionTime2(std::chrono::nanoseconds(arg.expTime2Ns));
-        impl()->setAcquisitionTime3(std::chrono::nanoseconds(arg.expTime3Ns));
-        impl()->setGateDelay1(std::chrono::nanoseconds(arg.gateDelay1Ns));
-        impl()->setGateDelay2(std::chrono::nanoseconds(arg.gateDelay2Ns));
-        impl()->setGateDelay3(std::chrono::nanoseconds(arg.gateDelay3Ns));
-        impl()->setNumberOfGates(arg.gates);
+        impl()->setCounterMask(params.countermask);
+        impl()->setAcquisitionTime1(std::chrono::nanoseconds(params.expTime1Ns));
+        impl()->setAcquisitionTime2(std::chrono::nanoseconds(params.expTime2Ns));
+        impl()->setAcquisitionTime3(std::chrono::nanoseconds(params.expTime3Ns));
+        impl()->setGateDelay1(std::chrono::nanoseconds(params.gateDelay1Ns));
+        impl()->setGateDelay2(std::chrono::nanoseconds(params.gateDelay2Ns));
+        impl()->setGateDelay3(std::chrono::nanoseconds(params.gateDelay3Ns));
+        impl()->setNumberOfGates(params.gates);
     }
     if (detType == GOTTHARD2) {
-        impl()->setBurstMode(arg.burstType);
+        impl()->setBurstMode(params.burstType);
     }
-    impl()->setScan(arg.scanParams);
+    impl()->setScan(params.scanParams);
 
-    return socket.sendResult(retvals);
+    return retvals;
 }
 
 void ClientInterface::setDetectorType(detectorType arg) {

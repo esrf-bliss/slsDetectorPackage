@@ -122,6 +122,10 @@ std::string Receiver::getReceiverVersion() {
     return tcpipInterface->getReceiverVersion();
 }
 
+std::array<sls::MacAddr, 2> Receiver::Setup(rxParameters params) {
+    return tcpipInterface->Setup(params);
+}
+
 void Receiver::registerCallBackStartAcquisition(
     int (*func)(std::string, std::string, uint64_t, uint32_t, void *),
     void *arg) {
